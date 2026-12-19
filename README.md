@@ -1,30 +1,111 @@
-# wme — watch movie easier
+<p align="center">
+  <img src="docs/screenshots/icon.png" alt="wme icon" width="96" height="96" />
+</p>
 
-A simple Android video player. No ads. No internet permission.
+<h1 align="center">wme — watch movies easier</h1>
+
+<p align="center">
+  A free video player for Android. <b>No ads. No account. No internet needed.</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/tryvomtech/wme/releases/latest/download/wme.apk"><b>⬇ Download wme.apk</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://tryvom.com/wme/">Website</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/tryvomtech/wme/releases">All versions</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/player.jpg" alt="wme player with blue controls" width="760" />
+</p>
+
+---
+
+## Why I built wme
+
+My friends and I watch a lot of movies on our phones. For years we used
+MX Player and VLC, but neither was right for us:
+
+- **MX Player** showed us a lot of ads, and on our phones it often felt slow.
+- **VLC** has no ads, but it missed features we use every day, and some of
+  our files did not play well.
+
+So I built my own player — **wme, watch movies easier**. No ads. The gestures
+we were used to. Resume, subtitles, audio tracks and Dolby sound that just work.
+
+I made it for my friends first. Now it is free for everyone.
+
+— Anand Rago, [Tryvom Tech](https://tryvom.com)
+
+---
 
 ## Features
 
-- Folder list of all videos on the phone, with thumbnails
-- Swipe left side up/down: brightness
-- Swipe right side up/down: volume
-- Swipe left/right: seek
-- Double tap left/right: back/forward 10 seconds; double tap centre: play/pause
-- Remembers where you stopped each video (resume)
-- Audio track choice (for example English / Hindi)
-- Subtitles: embedded tracks, `movie.srt` next to the video, or load any .srt/.vtt/.ass file
-- Subtitle size, colour and background
-- Speed 0.5x – 2x
-- Screen lock (touch is blocked until you tap the lock icon)
-- Picture in picture (small floating window), with play/pause button
-- Rotation: auto by video shape, landscape, portrait, or rotate with phone
-- Video size: fit, crop, stretch
-- "Open with wme" from file managers and other apps
-- Next/previous video in the same folder
+| | |
+|---|---|
+| **No ads, ever** | No pop-ups, no banners. The app does not even ask for internet access. |
+| **Swipe gestures** | Left side for brightness, right side for volume, sideways to seek. Double tap to skip 10 seconds — keep tapping to skip more. |
+| **Resume where you stopped** | A "Continue watching" row on the home screen. Choose: ask me, resume automatically, or start from the beginning. |
+| **Subtitles your way** | Built-in tracks, or your own `.srt`, `.vtt` and `.ass` files. Change size, colour, background and position. |
+| **Dolby and DTS sound** | AC3, E-AC3, DTS and TrueHD play even on phones that cannot decode them, through FFmpeg. |
+| **Audio tracks** | Pick the language in movies with many audio tracks. |
+| **Pinch to zoom** | Zoom up to 4× with two fingers. Or switch between Fit, Crop and Stretch. |
+| **Mini window** | Picture in picture, with a play/pause button. |
+| **Lock and speed** | Lock the screen for small hands. Play from 0.5× to 2×. |
+| **Open with wme** | Open videos from your file manager, WhatsApp or any other app. |
 
-Supported: MP4, MKV, WEBM, 3GP. Audio: AAC, MP3, Opus, plus AC3, E-AC3, DTS, TrueHD through FFmpeg.
-Licence: the FFmpeg decoder (org.jellyfin.media3:media3-ffmpeg-decoder) is GPL-3.0, so wme is GPL-3.0.
+## Screenshots
 
-## Build
+<p align="center">
+  <img src="docs/screenshots/home.jpg" alt="Home screen with Continue watching and folders" width="230" />
+  &nbsp;
+  <img src="docs/screenshots/list.jpg" alt="Folder with thumbnails and percent watched" width="230" />
+  &nbsp;
+  <img src="docs/screenshots/settings.jpg" alt="Resume settings" width="230" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/resume.jpg" alt="Resume card: Start over or Resume" width="400" />
+  &nbsp;
+  <img src="docs/screenshots/audio.jpg" alt="Audio tracks: E-AC3, AC3 and DTS" width="400" />
+</p>
+
+## Install
+
+wme is not on the Play Store, so you install the file yourself. It takes one minute.
+
+1. On your phone, download **[wme.apk](https://github.com/tryvomtech/wme/releases/latest/download/wme.apk)** (8.5 MB).
+2. Open the file from your notifications, or from **Files → Downloads**.
+3. Android asks once to **"Allow from this source"**. Turn it on, then go back.
+4. Tap **Install**.
+
+> **See a Play Protect warning?** This is normal for apps outside the Play Store.
+> Tap **More details → Install anyway**.
+
+**To update:** download the new `wme.apk` and install it over the old one.
+Your resume history and settings stay.
+
+## Requirements
+
+| | |
+|---|---|
+| Android | 8.0 (Oreo) or newer |
+| Video | MP4, MKV, WEBM, 3GP and more |
+| Sound | AAC, MP3, Opus, AC3, E-AC3, DTS, TrueHD |
+| Subtitles | Built-in, `.srt`, `.vtt`, `.ass` |
+| Permissions | Videos only. No internet, no contacts, no location. |
+
+---
+
+## For developers
+
+Native Android app in **Kotlin**, built on **AndroidX Media3 (ExoPlayer)**.
+FFmpeg audio decoding comes from the prebuilt
+[`org.jellyfin.media3:media3-ffmpeg-decoder`](https://github.com/jellyfin/jellyfin-androidx-media);
+its version must match the Media3 version.
+
+### Build
 
 Needs Java 17 and the Android SDK.
 
@@ -33,25 +114,46 @@ Needs Java 17 and the Android SDK.
 ./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk
 ```
 
-Release signing uses `keystore.properties` (not in git):
+Release signing reads `keystore.properties` in the project root (git-ignored):
 
-```
+```properties
 storeFile=/path/to/wme-release.jks
 storePassword=...
 keyAlias=wme
 keyPassword=...
 ```
 
-Keep the `.jks` file and passwords safe. Every update must be signed with the
-same key, or friends must uninstall the old app first.
+Without this file, `assembleRelease` builds an unsigned APK.
 
-## Share with friends
+### Project layout
 
-1. Send `wme-v1.3.apk` (WhatsApp as a document, Google Drive, Telegram).
-2. Friend taps the file. Android asks to allow "Install unknown apps" for that
-   app (WhatsApp / Files / Chrome) once.
-3. Tap Install. Play Protect may warn that the app is unknown. Tap "Install anyway".
+| File | What it does |
+|---|---|
+| `MainActivity.kt` | Home: Continue watching, folder grid, settings |
+| `VideoListActivity.kt` | Videos in one folder |
+| `PlayerActivity.kt` | Player screen, controls, resume, PiP, zoom |
+| `GestureController.kt` | Swipes, double tap, pinch |
+| `TrackDialog.kt` | Audio and subtitle track panels |
+| `SubtitleHelper.kt` | External subtitles and subtitle style |
+| `ResumeStore.kt` | Saved positions and watch history |
+| `MediaRepository.kt` | Reads videos from MediaStore |
 
-For a new version: increase `versionCode` and `versionName` in
-`app/build.gradle.kts`, build again, and send the new APK. It installs over the
-old one and keeps resume positions.
+### Releasing a new version
+
+1. Increase `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. `./gradlew assembleRelease`
+3. Create a GitHub release and upload the APK named exactly **`wme.apk`**.
+   The website and this README link to `releases/latest/download/wme.apk`,
+   so they always give the newest version.
+
+## Licence and credits
+
+- Video playback: [AndroidX Media3](https://github.com/androidx/media) (Apache-2.0)
+- Audio decoding: [FFmpeg](https://ffmpeg.org) via Jellyfin's Media3 FFmpeg decoder (GPL-3.0)
+
+## Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/tryvomtech/wme/issues)
+or email **tryvomtech@gmail.com**.
+
+Made by [Tryvom Tech](https://tryvom.com) · New Tech Seivom
