@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background" android:gravity="center_vertical|fill_horizontal">
+        <shape><corners android:radius="3dp" /><size android:height="5dp" /><solid android:color="#40FFFFFF" /></shape>
+    </item>
+    <item android:id="@android:id/secondaryProgress" android:gravity="center_vertical|fill_horizontal">
+        <scale android:scaleWidth="100%">
+            <shape><corners android:radius="3dp" /><size android:height="5dp" /><solid android:color="#66FFFFFF" /></shape>
+        </scale>
+    </item>
+    <item android:id="@android:id/progress" android:gravity="center_vertical|fill_horizontal">
+        <scale android:scaleWidth="100%">
+            <shape><corners android:radius="3dp" /><size android:height="5dp" /><solid android:color="@color/wme_blue" /></shape>
+        </scale>
+    </item>
+</layer-list>
