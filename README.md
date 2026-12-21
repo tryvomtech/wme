@@ -40,6 +40,14 @@ I made it for my friends first. Now it is free for everyone.
 
 ---
 
+## What's new in 1.0.11
+
+- **Select many and delete** — long press a video, tap more, then delete them together.
+- **Sort by** — name, newest, oldest, largest or longest. Auto-play follows this order.
+- **List or grid** — switch the folder view with one tap.
+- **Light and dark mode** — Settings → Theme (System default, Light, Dark). The player stays dark.
+- **Update inside the app** — wme tells you when a new version is out, downloads it and installs it. The downloaded file is deleted afterwards.
+
 ## What's new in 1.0.6
 
 - **Cast to TV** — send videos to Chromecast, Google TV or Android TV. The whole folder plays, with subtitles.
@@ -76,9 +84,11 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
 | **Hold for 2×** | Press and hold the video to play at 2×. Lift your finger to go back. |
 | **Volume up to 200%** | Swipe up past 100% for a louder boost. The phone volume buttons work too. |
 | **Cast to TV** | Send videos to Chromecast, Google TV or Android TV. The whole folder plays, with subtitles. |
-| **Update check** | wme tells you when a new version is out. |
+| **Update inside the app** | wme tells you when a new version is out, then downloads and installs it for you. |
 | **Auto-play the folder** | Tap one video and the rest of the folder plays one after another, until the folder ends. |
-| **Rename and delete** | Tap ⋮ (or long press) on a video in the list to rename or delete the file. |
+| **Rename and delete** | Tap ⋮ on a video to rename or delete it. Long press to select many and delete them together. |
+| **Sort and view** | Sort by name, date, size or length. Show videos as a list or a grid. |
+| **Light and dark mode** | Pick System default, Light or Dark in Settings. The player always stays dark. |
 | **Open with wme** | Open videos from your file manager, WhatsApp or any other app. The other videos in that folder play next. |
 
 ## Screenshots
@@ -164,7 +174,7 @@ Without this file, `assembleRelease` builds an unsigned APK.
 | File | What it does |
 |---|---|
 | `MainActivity.kt` | Home: Continue watching, folder grid, settings |
-| `VideoListActivity.kt` | Videos in one folder, rename and delete |
+| `VideoListActivity.kt` | Videos in one folder: sort, list / grid, select many, rename and delete |
 | `PlayerActivity.kt` | Player screen, controls, resume, PiP, zoom |
 | `GestureController.kt` | Swipes, double tap, pinch |
 | `TrackDialog.kt` | Audio and subtitle track panels |
@@ -172,7 +182,7 @@ Without this file, `assembleRelease` builds an unsigned APK.
 | `ResumeStore.kt` | Saved positions and watch history |
 | `MediaRepository.kt` | Reads videos from MediaStore, rename and delete |
 | `CastSetup.kt`, `CastServer.kt` | Casting: Cast options, TV queue, local file server |
-| `UpdateChecker.kt` | Checks GitHub for a newer release |
+| `UpdateChecker.kt` | Checks GitHub for a newer release, downloads and installs it |
 
 ### Releasing a new version
 
