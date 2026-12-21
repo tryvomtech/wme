@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
         b.btnSettings.setOnClickListener { showSettings() }
 
         if (!hasPermission()) requestPermission.launch(videoPermission)
+        // Quiet check for a newer version (at most once a day).
+        lifecycleScope.launch { UpdateChecker.autoCheck(this@MainActivity) }
     }
 
     override fun onResume() {
@@ -139,12 +141,19 @@ class MainActivity : AppCompatActivity() {
             listOf(
                 OptionSheet.Option("Resume videos", AppSettings.RESUME_NAMES[mode], R.drawable.ic_history),
                 OptionSheet.Option("Clear watch history", "Forget all resume positions", R.drawable.ic_delete),
+                OptionSheet.Option(
+                    "Check for updates", "You have version ${UpdateChecker.currentVersion(this)}", R.drawable.ic_refresh,
+                ),
             ),
         ) { which ->
-            if (which == 0) showResumeModes() else {
-                resume.clearAll()
-                Toast.makeText(this, "Watch history cleared", Toast.LENGTH_SHORT).show()
-                refresh()
+            when (which) {
+                0 -> showResumeModes()
+                1 -> {
+                    resume.clearAll()
+                    Toast.makeText(this, "Watch history cleared", Toast.LENGTH_SHORT).show()
+                    refresh()
+                }
+                else -> lifecycleScope.launch { UpdateChecker.manualCheck(this@MainActivity) }
             }
         }
     }

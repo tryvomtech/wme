@@ -21,4 +21,7 @@
     <string name="resume">Resume</string>
     <string name="more_options">More options</string>
     <string name="hold_fast">2× speed</string>
+    <string name="cast">Cast to TV</string>
+    <string name="stop_casting">Stop casting</string>
+    <string name="cast_controls">Controls</string>
 </resources>

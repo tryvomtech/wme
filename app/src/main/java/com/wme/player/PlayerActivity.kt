@@ -45,6 +45,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.google.android.gms.cast.MediaLoadRequestData
+import com.google.android.gms.cast.MediaQueueData
+import com.google.android.gms.cast.framework.CastButtonFactory
+import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastSession
+import com.google.android.gms.cast.framework.SessionManagerListener
+import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wme.player.databinding.ActivityPlayerBinding
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +76,7 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
         private const val MIN_ZOOM = 0.5f
         private const val MAX_ZOOM = 4f
         private const val HOLD_SPEED = 2f
+        private const val MAX_CAST_QUEUE = 100 // videos sent to the TV at once
         private const val MAX_BOOST_MB = 1000f // +10 dB at 200%, which sounds about twice as loud
         private const val BOOST_STEP = 0.1f // one volume-button press above 100% = +10%
 
@@ -143,6 +151,31 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
     private var holdFast = false
     private var speedBeforeHold = 1f
 
+    // Casting
+    private var castContext: CastContext? = null
+    private var castItemIndex = -1 // phone playlist index the TV is playing
+    private var castPosition = 0L
+    private var returningFromCast = false
+    private val castProgress = RemoteMediaClient.ProgressListener { progress, _ ->
+        val client = castContext?.sessionManager?.currentCastSession?.remoteMediaClient ?: return@ProgressListener
+        // Match by address: the phone may now show a different folder than the TV queue.
+        val u = client.mediaInfo?.customData?.optString("u").orEmpty()
+        if (u.isNotEmpty()) castItemIndex = items.indexOfFirst { it.uri.toString() == u }
+        if (progress > 0) castPosition = progress
+        b.castSub.text = items.getOrNull(castItemIndex)?.title ?: ""
+    }
+    private val castListener = object : SessionManagerListener<CastSession> {
+        override fun onSessionStarted(session: CastSession, sessionId: String) = startCasting(session)
+        override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = showCastCover(session)
+        override fun onSessionStartFailed(session: CastSession, error: Int) = toast("Could not connect to the TV")
+        override fun onSessionEnded(session: CastSession, error: Int) = castEnded()
+        override fun onSessionStarting(session: CastSession) = Unit
+        override fun onSessionEnding(session: CastSession) = Unit
+        override fun onSessionResuming(session: CastSession, sessionId: String) = Unit
+        override fun onSessionResumeFailed(session: CastSession, error: Int) = Unit
+        override fun onSessionSuspended(session: CastSession, reason: Int) = Unit
+    }
+
     private val hideControls = Runnable { setControlsVisible(false) }
     private val hideGesture = Runnable {
         b.gestureInfo.visibility = View.GONE
@@ -202,6 +235,7 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
         })
 
         openIntent(intent)
+        setupCast()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -233,6 +267,8 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
     }
 
     override fun onDestroy() {
+        castContext?.sessionManager?.removeSessionManagerListener(castListener, CastSession::class.java)
+        castContext?.sessionManager?.currentCastSession?.remoteMediaClient?.removeProgressListener(castProgress)
         saveCurrent()
         releasePlayer()
         unregisterReceiver(pipReceiver)
@@ -375,6 +411,13 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val newKey = mediaItem?.mediaId ?: return
             if (newKey == currentKey) return // same video (for example after adding a subtitle)
+            if (returningFromCast) {
+                // Back from the TV: stay paused at the TV position, no resume card.
+                returningFromCast = false
+                currentKey = newKey
+                updateTitle()
+                return
+            }
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                 currentKey?.let { resume.clear(it) } // previous one was watched to the end
             }
@@ -948,6 +991,89 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
             hideGesture.run()
         }
         b.touchLayer.isEnabled = !isInPip
+    }
+
+    // ---------------------------------------------------------------- casting
+
+    private fun setupCast() {
+        val cast = CastHelper.context(this)
+        castContext = cast
+        if (cast == null) {
+            b.btnCast.visibility = View.GONE // no Google Play Services
+            return
+        }
+        CastButtonFactory.setUpMediaRouteButton(applicationContext, b.btnCast)
+        cast.sessionManager.addSessionManagerListener(castListener, CastSession::class.java)
+        b.btnStopCast.setOnClickListener { cast.sessionManager.endCurrentSession(true) }
+        b.btnCastControls.setOnClickListener { startActivity(Intent(this, CastControlsActivity::class.java)) }
+        // Opened again while the TV is still playing.
+        cast.sessionManager.currentCastSession?.takeIf { it.isConnected }?.let { showCastCover(it) }
+    }
+
+    /** Sends the current video and the rest of the folder to the TV. */
+    private fun startCasting(session: CastSession) {
+        val p = player ?: return
+        val client = session.remoteMediaClient ?: return
+        val cast = castContext ?: return
+        val base = CastServer.start(this)
+        if (base == null) {
+            toast("Connect the phone to Wi-Fi to cast")
+            cast.sessionManager.endCurrentSession(true)
+            return
+        }
+        CastHelper.stopServerWhenSessionEnds(cast)
+        if (holdFast) onHoldFastEnd()
+        saveCurrent()
+        val start = p.currentMediaItemIndex.coerceIn(0, items.size - 1)
+        val startPos = p.currentPosition.coerceAtLeast(0)
+        p.pause()
+        castItemIndex = start
+        castPosition = startPos
+
+        val end = minOf(items.size, start + MAX_CAST_QUEUE)
+        val queue = (start until end).map { i ->
+            val item = items[i]
+            val subs = (SubtitleHelper.findSidecar(item.path) + item.extraSubs).map { it.uri to (it.label ?: "subtitle.srt") }
+            CastHelper.queueItem(base, i, item.uri, item.title, subs)
+        }
+        val request = MediaLoadRequestData.Builder()
+            .setQueueData(MediaQueueData.Builder().setItems(queue).setStartIndex(0).build())
+            .setCurrentTime(startPos)
+            .setAutoplay(true)
+            .build()
+        client.load(request).setResultCallback { r ->
+            if (!r.status.isSuccess) toast("The TV could not play this video")
+        }
+        showCastCover(session)
+        startActivity(Intent(this, CastControlsActivity::class.java))
+    }
+
+    private fun showCastCover(session: CastSession) {
+        player?.pause()
+        setControlsVisible(false)
+        hideResumeCard()
+        b.castTitle.text = "Playing on ${session.castDevice?.friendlyName ?: "TV"}"
+        b.castSub.text = items.getOrNull(castItemIndex)?.title ?: ""
+        b.castCover.visibility = View.VISIBLE
+        session.remoteMediaClient?.let {
+            it.removeProgressListener(castProgress)
+            it.addProgressListener(castProgress, 1000)
+        }
+    }
+
+    /** Casting stopped: continue on the phone from where the TV was (paused). */
+    private fun castEnded() {
+        b.castCover.visibility = View.GONE
+        val p = player ?: return
+        val i = castItemIndex
+        if (i in items.indices) {
+            if (i != p.currentMediaItemIndex) returningFromCast = true
+            p.seekTo(i, castPosition)
+            p.pause()
+        }
+        castItemIndex = -1
+        showControls()
+        toast("Casting stopped. Tap play to watch on the phone.")
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
