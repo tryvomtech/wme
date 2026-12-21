@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/player.jpg" alt="wme player with blue controls" width="760" />
+  <img src="docs/screenshots/player.jpg" alt="wme player showing Tears of Steel, with blue controls" width="760" />
 </p>
 
 ---
@@ -84,11 +84,11 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/home.jpg" alt="Home screen with Continue watching and folders" width="230" />
+  <img src="docs/screenshots/home.jpg" alt="Home screen with Continue watching, the Open file button and folders" width="230" />
   &nbsp;
-  <img src="docs/screenshots/list.jpg" alt="Folder with thumbnails and percent watched" width="230" />
+  <img src="docs/screenshots/list.jpg" alt="Folder with a thumbnail, percent watched and the more button" width="230" />
   &nbsp;
-  <img src="docs/screenshots/settings.jpg" alt="Resume settings" width="230" />
+  <img src="docs/screenshots/settings.jpg" alt="Settings: resume, clear history, check for updates" width="230" />
 </p>
 
 <p align="center">
@@ -96,6 +96,14 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
   &nbsp;
   <img src="docs/screenshots/audio.jpg" alt="Audio tracks: E-AC3, AC3 and DTS" width="400" />
 </p>
+
+<p align="center">
+  <img src="docs/screenshots/fast.jpg" alt="Hold the video for 2x speed" width="400" />
+  &nbsp;
+  <img src="docs/screenshots/boost.jpg" alt="Volume boost up to 200 percent" width="400" />
+</p>
+
+<p align="center"><sub>Film in the screenshots: <a href="https://mango.blender.org/">Tears of Steel</a> © Blender Foundation, licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub></p>
 
 ## Install
 
