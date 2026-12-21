@@ -40,9 +40,13 @@ I made it for my friends first. Now it is free for everyone.
 
 ---
 
+## What's new in 1.0.12
+
+- **Select with a tick** — tap ✓ at the top of a folder to start selecting. ✓✓ selects all; tap it again to clear.
+
 ## What's new in 1.0.11
 
-- **Select many and delete** — long press a video, tap more, then delete them together.
+- **Select many and delete** — long press a video (or tap ✓), tap more, then delete them together.
 - **Sort by** — name, newest, oldest, largest or longest. Auto-play follows this order.
 - **List or grid** — switch the folder view with one tap.
 - **Light and dark mode** — Settings → Theme (System default, Light, Dark). The player stays dark.
@@ -86,7 +90,7 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
 | **Cast to TV** | Send videos to Chromecast, Google TV or Android TV. The whole folder plays, with subtitles. |
 | **Update inside the app** | wme tells you when a new version is out, then downloads and installs it for you. |
 | **Auto-play the folder** | Tap one video and the rest of the folder plays one after another, until the folder ends. |
-| **Rename and delete** | Tap ⋮ on a video to rename or delete it. Long press to select many and delete them together. |
+| **Rename and delete** | Tap ⋮ on a video to rename or delete it. Long press or tap ✓ to select many; ✓✓ selects all. |
 | **Sort and view** | Sort by name, date, size or length. Show videos as a list or a grid. |
 | **Light and dark mode** | Pick System default, Light or Dark in Settings. The player always stays dark. |
 | **Open with wme** | Open videos from your file manager, WhatsApp or any other app. The other videos in that folder play next. |
