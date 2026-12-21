@@ -90,6 +90,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        // Back from "Allow from this source": continue a downloaded update.
+        UpdateChecker.resumePendingInstall(this)
     }
 
     private fun hasPermission() =
