@@ -14,6 +14,10 @@ object ThumbnailLoader {
 
     fun cached(id: Long): Bitmap? = cache.get(id)
 
+    fun forget(id: Long) {
+        cache.remove(id)
+    }
+
     /** Call from a background thread. */
     @Suppress("DEPRECATION")
     fun load(context: Context, video: VideoItem): Bitmap? {

@@ -1,10 +1,17 @@
 package com.wme.player
 
+import android.Manifest
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.provider.OpenableColumns
+import androidx.core.content.ContextCompat
+import java.io.File
 
 data class VideoItem(
     val id: Long,
@@ -67,6 +74,91 @@ object MediaRepository {
             }
         }
         return result.sortedWith(compareBy(NaturalOrder) { it.name })
+    }
+
+    fun hasReadPermission(context: Context): Boolean {
+        val perm = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+        return ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /**
+     * For a video opened from another app (file manager, WhatsApp...), finds the other
+     * videos in the same folder. Returns the folder list and the index of this video,
+     * or null when the video cannot be matched.
+     */
+    @Suppress("DEPRECATION")
+    fun findFolderOf(context: Context, uri: Uri, knownPath: String?): Pair<List<VideoItem>, Int>? {
+        if (!hasReadPermission(context)) return null
+        val all = loadVideos(context)
+        if (all.isEmpty()) return null
+
+        var match: VideoItem? = null
+        // 1. A MediaStore link: match by id.
+        if (uri.authority == MediaStore.AUTHORITY) {
+            val id = runCatching { ContentUris.parseId(uri) }.getOrNull()
+            match = all.firstOrNull { it.id == id }
+        }
+        // 2. Match by file path (file:// links, or providers that expose the _data column).
+        if (match == null) {
+            val path = knownPath ?: queryString(context, uri, MediaStore.MediaColumns.DATA)
+            if (!path.isNullOrEmpty()) match = all.firstOrNull { it.path == path }
+        }
+        // 3. Match by name and size, only if exactly one video fits.
+        if (match == null && uri.scheme == "content") {
+            val name = queryString(context, uri, OpenableColumns.DISPLAY_NAME)
+            val size = queryString(context, uri, OpenableColumns.SIZE)?.toLongOrNull()
+            if (name != null && size != null) {
+                match = all.filter { it.name == name && it.size == size }.singleOrNull()
+            }
+        }
+        match ?: return null
+
+        val folder = all.filter { it.bucketId == match.bucketId }
+        val index = folder.indexOfFirst { it.id == match.id }
+        return if (index >= 0) folder to index else null
+    }
+
+    private fun queryString(context: Context, uri: Uri, column: String): String? = try {
+        context.contentResolver.query(uri, arrayOf(column), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null // the provider does not have this column
+    }
+
+    /**
+     * Renames a video file. On Android 10+ the caller must already have write access
+     * (see VideoActions). Throws on failure.
+     */
+    @Suppress("DEPRECATION")
+    fun rename(context: Context, video: VideoItem, newName: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
+            val rows = context.contentResolver.update(video.uri, values, null, null)
+            check(rows > 0) { "The file was not renamed" }
+        } else {
+            // Android 8-9: rename the file, then tell MediaStore the new path.
+            val oldFile = File(video.path ?: error("Unknown file path"))
+            val newFile = File(oldFile.parentFile, newName)
+            check(!newFile.exists()) { "A file with this name already exists" }
+            check(oldFile.renameTo(newFile)) { "The file was not renamed" }
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DATA, newFile.absolutePath)
+                put(MediaStore.MediaColumns.DISPLAY_NAME, newName)
+            }
+            context.contentResolver.update(video.uri, values, null, null)
+            MediaScannerConnection.scanFile(context, arrayOf(oldFile.absolutePath, newFile.absolutePath), null, null)
+        }
+    }
+
+    /** Deletes a video file. On Android 10+ the caller must already have write access. */
+    @Suppress("DEPRECATION")
+    fun delete(context: Context, video: VideoItem) {
+        val rows = context.contentResolver.delete(video.uri, null, null)
+        if (rows == 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            video.path?.let { File(it).delete() }
+        }
     }
 
     fun folders(videos: List<VideoItem>): List<FolderItem> =

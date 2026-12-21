@@ -11,4 +11,5 @@
     <color name="text_primary">#F1F5F9</color>
     <color name="text_secondary">#94A3B8</color>
     <color name="overlay_panel">#D90F172A</color>
+    <color name="wme_error">#F87171</color>
 </resources>

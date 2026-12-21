@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Color
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
@@ -22,23 +23,37 @@ object SubtitleHelper {
         else -> MimeTypes.APPLICATION_SUBRIP
     }
 
-    /** Finds "movie.srt" next to "movie.mp4", if the app is allowed to read it. */
+    /**
+     * Finds subtitle files next to the video: "movie.srt", and also "movie.en.srt",
+     * "movie.tamil.srt" and so on. The first one found is switched on automatically.
+     */
+    @OptIn(UnstableApi::class)
     fun findSidecar(videoPath: String?): List<MediaItem.SubtitleConfiguration> {
         if (videoPath.isNullOrEmpty()) return emptyList()
-        val base = videoPath.substringBeforeLast('.')
-        return EXTENSIONS.mapNotNull { ext ->
-            val f = File("$base.$ext")
-            try {
-                if (f.exists() && f.canRead()) {
-                    MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(f))
-                        .setMimeType(mimeFor(f.name))
-                        .setLabel(f.name)
-                        .setId("side-$ext")
-                        .build()
-                } else null
-            } catch (_: SecurityException) {
-                null
-            }
+        val video = File(videoPath)
+        val base = video.name.substringBeforeLast('.')
+        val found = linkedSetOf<File>()
+        try {
+            // Exact name first: it is the best match.
+            EXTENSIONS.map { File(video.parentFile, "$base.$it") }.filterTo(found) { it.isFile && it.canRead() }
+            // Then "movie.<language>.srt". The folder may not be listable; that is fine.
+            video.parentFile?.listFiles()
+                ?.filter { f ->
+                    f.isFile && f.canRead() &&
+                        f.name.startsWith("$base.", ignoreCase = true) &&
+                        f.extension.lowercase() in EXTENSIONS
+                }
+                ?.sortedBy { it.name.lowercase() }
+                ?.let { found += it }
+        } catch (_: SecurityException) {
+        }
+        return found.mapIndexed { i, f ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(f))
+                .setMimeType(mimeFor(f.name))
+                .setLabel(f.name)
+                .setId("side-$i")
+                .setSelectionFlags(if (i == 0) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
         }
     }
 

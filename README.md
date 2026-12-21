@@ -40,6 +40,17 @@ I made it for my friends first. Now it is free for everyone.
 
 ---
 
+## What's new in 1.0.5
+
+- **Rename and delete videos** — tap ⋮ or long press a video in the list.
+- **Auto-play the whole folder** — no more stopping between videos to ask "Continue watching?".
+- **Folder playlist from other apps** — open a video from Files or WhatsApp, and Next works.
+- **Subtitles turn on by themselves** — when the `.srt` file has the same name as the video.
+- **Empty files are marked** — 0-byte files show "Empty file · cannot play" and auto-play skips them.
+- **Clear "Open file" button** on the home screen.
+
+Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
+
 ## Features
 
 | | |
@@ -47,13 +58,15 @@ I made it for my friends first. Now it is free for everyone.
 | **No ads, ever** | No pop-ups, no banners. The app does not even ask for internet access. |
 | **Swipe gestures** | Left side for brightness, right side for volume, sideways to seek. Double tap to skip 10 seconds — keep tapping to skip more. |
 | **Resume where you stopped** | A "Continue watching" row on the home screen. Choose: ask me, resume automatically, or start from the beginning. |
-| **Subtitles your way** | Built-in tracks, or your own `.srt`, `.vtt` and `.ass` files. Change size, colour, background and position. |
+| **Subtitles your way** | Built-in tracks (MKV), or your own `.srt`, `.vtt` and `.ass` files. A subtitle with the same name as the video (`movie.srt`, `movie.en.srt`) turns on by itself. Change size, colour, background and position. |
 | **Dolby and DTS sound** | AC3, E-AC3, DTS and TrueHD play even on phones that cannot decode them, through FFmpeg. |
 | **Audio tracks** | Pick the language in movies with many audio tracks. |
 | **Pinch to zoom** | Zoom up to 4× with two fingers. Or switch between Fit, Crop and Stretch. |
 | **Mini window** | Picture in picture, with a play/pause button. |
 | **Lock and speed** | Lock the screen for small hands. Play from 0.5× to 2×. |
-| **Open with wme** | Open videos from your file manager, WhatsApp or any other app. |
+| **Auto-play the folder** | Tap one video and the rest of the folder plays one after another, until the folder ends. |
+| **Rename and delete** | Tap ⋮ (or long press) on a video in the list to rename or delete the file. |
+| **Open with wme** | Open videos from your file manager, WhatsApp or any other app. The other videos in that folder play next. |
 
 ## Screenshots
 
@@ -130,7 +143,7 @@ Without this file, `assembleRelease` builds an unsigned APK.
 | File | What it does |
 |---|---|
 | `MainActivity.kt` | Home: Continue watching, folder grid, settings |
-| `VideoListActivity.kt` | Videos in one folder |
+| `VideoListActivity.kt` | Videos in one folder, rename and delete |
 | `PlayerActivity.kt` | Player screen, controls, resume, PiP, zoom |
 | `GestureController.kt` | Swipes, double tap, pinch |
 | `TrackDialog.kt` | Audio and subtitle track panels |
@@ -140,7 +153,8 @@ Without this file, `assembleRelease` builds an unsigned APK.
 
 ### Releasing a new version
 
-1. Increase `versionCode` and `versionName` in `app/build.gradle.kts`.
+1. Increase `versionCode` by 1 and set `versionName` to `1.0.<versionCode>`
+   in `app/build.gradle.kts` (for example versionCode 6 → `1.0.6`).
 2. `./gradlew assembleRelease`
 3. Create a GitHub release and upload the APK named exactly **`wme.apk`**.
    The website and this README link to `releases/latest/download/wme.apk`,

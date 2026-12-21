@@ -90,6 +90,7 @@ class VideoAdapter(
     private val scope: CoroutineScope,
     private val resume: ResumeStore,
     private val onClick: (Int) -> Unit,
+    private val onMore: (Int) -> Unit,
 ) : RecyclerView.Adapter<VideoAdapter.VH>() {
 
     class VH(val b: ItemVideoBinding) : RecyclerView.ViewHolder(b.root)
@@ -109,7 +110,14 @@ class VideoAdapter(
         val v = items[position]
         val b = holder.b
         b.title.text = v.name
-        b.info.text = formatSize(v.size)
+        if (v.size > 0) {
+            b.info.text = formatSize(v.size)
+            b.info.setTextColor(b.root.context.getColor(R.color.text_secondary))
+        } else {
+            // A broken copy (for example a share that did not finish). It cannot play.
+            b.info.text = "Empty file (0 bytes) · cannot play"
+            b.info.setTextColor(b.root.context.getColor(R.color.wme_error))
+        }
         b.duration.text = formatTime(v.duration)
         b.duration.visibility = if (v.duration > 0) View.VISIBLE else View.GONE
 
@@ -122,5 +130,7 @@ class VideoAdapter(
 
         bindThumb(scope, b.thumb, v)
         b.root.setOnClickListener { onClick(holder.bindingAdapterPosition) }
+        b.root.setOnLongClickListener { onMore(holder.bindingAdapterPosition); true }
+        b.btnMore.setOnClickListener { onMore(holder.bindingAdapterPosition) }
     }
 }

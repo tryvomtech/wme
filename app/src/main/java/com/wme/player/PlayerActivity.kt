@@ -29,6 +29,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -43,6 +44,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wme.player.databinding.ActivityPlayerBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -82,7 +87,12 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
             "Follow the video shape", "Always landscape", "Always portrait", "Turn with the phone",
         )
 
-        fun start(context: Context, videos: List<VideoItem>, index: Int) {
+        fun start(context: Context, allVideos: List<VideoItem>, startIndex: Int) {
+            // Skip empty (0 byte) files so auto-play does not stop on them,
+            // but keep the one the user tapped.
+            val tapped = allVideos.getOrNull(startIndex)
+            val videos = allVideos.filterIndexed { i, v -> v.size > 0 || i == startIndex }
+            val index = videos.indexOf(tapped).coerceAtLeast(0)
             context.startActivity(
                 Intent(context, PlayerActivity::class.java)
                     .putStringArrayListExtra(EXTRA_URIS, ArrayList(videos.map { it.uri.toString() }))
@@ -119,6 +129,7 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
     private var panX = 0f
     private var panY = 0f
     private var resumeCardWaiting = false // "Ask me" card is waiting for a choice
+    private var folderJob: Job? = null
 
     private val hideControls = Runnable { setControlsVisible(false) }
     private val hideGesture = Runnable {
@@ -230,9 +241,11 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
     // ---------------------------------------------------------------- player setup
 
     private fun openIntent(intent: Intent) {
+        folderJob?.cancel()
         items.clear()
         var start = 0
-        if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
+        val fromOtherApp = intent.action == Intent.ACTION_VIEW && intent.data != null
+        if (fromOtherApp) {
             val uri = intent.data!!
             items += PlayItem(uri, queryDisplayName(this, uri) ?: "Video", uri.takeIf { it.scheme == "file" }?.path)
         } else {
@@ -276,7 +289,34 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
         updateTitle()
         handleResume()
         showControls()
+        if (fromOtherApp) addFolderAround(items[0])
     }
+
+    /**
+     * A video opened from another app comes alone. Find the other videos in its
+     * folder and add them before and after it, so "next" and auto-play work.
+     */
+    private fun addFolderAround(item: PlayItem) {
+        folderJob = lifecycleScope.launch {
+            val found = withContext(Dispatchers.IO) {
+                runCatching { MediaRepository.findFolderOf(this@PlayerActivity, item.uri, item.path) }.getOrNull()
+            } ?: return@launch
+            val p = player ?: return@launch
+            if (items.size != 1 || items[0] !== item) return@launch
+            val (all, foundIndex) = found
+            val folder = all.filterIndexed { i, v -> v.size > 0 || i == foundIndex }
+            val index = folder.indexOf(all[foundIndex])
+            val before = folder.subList(0, index).map { it.toPlayItem() }
+            val after = folder.subList(index + 1, folder.size).map { it.toPlayItem() }
+            items.addAll(after)
+            p.addMediaItems(after.map { buildMediaItem(it) })
+            items.addAll(0, before)
+            p.addMediaItems(0, before.map { buildMediaItem(it) })
+            updateTitle()
+        }
+    }
+
+    private fun VideoItem.toPlayItem() = PlayItem(uri, name, path)
 
     private fun buildMediaItem(item: PlayItem): MediaItem =
         MediaItem.Builder()
@@ -319,7 +359,8 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
             }
             currentKey = newKey
             updateTitle()
-            handleResume()
+            // Auto-play: never stop between videos to ask "Continue watching?".
+            handleResume(autoNext = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
         }
 
         override fun onPlaybackStateChanged(state: Int) {
@@ -377,7 +418,7 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
 
     // ---------------------------------------------------------------- resume
 
-    private fun handleResume() {
+    private fun handleResume(autoNext: Boolean = false) {
         val p = player ?: return
         val key = currentKey ?: return
         hideResumeCard()
@@ -386,7 +427,8 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
             p.play()
             return
         }
-        when (AppSettings.resumeMode(this)) {
+        val mode = AppSettings.resumeMode(this)
+        when (if (autoNext && mode == AppSettings.RESUME_ASK) AppSettings.RESUME_AUTO else mode) {
             AppSettings.RESUME_NEVER -> p.play()
             AppSettings.RESUME_AUTO -> {
                 p.seekTo(pos)
