@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
@@ -15,7 +16,8 @@
         android:layout_height="24dp"
         android:layout_marginEnd="18dp"
         android:importantForAccessibility="no"
-        android:visibility="gone" />
+        android:visibility="gone"
+        app:tint="@color/icon_primary" />
 
     <LinearLayout
         android:layout_width="0dp"

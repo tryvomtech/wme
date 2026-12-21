@@ -12,11 +12,14 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import android.view.View
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.wme.player.databinding.ActivityVideoListBinding
@@ -36,6 +39,12 @@ class VideoListActivity : AppCompatActivity() {
     private lateinit var adapter: VideoAdapter
     private lateinit var resume: ResumeStore
     private var loaded = false
+    private var allVideos: List<VideoItem> = emptyList() // unsorted, as loaded
+
+    /** Back while selecting stops selecting instead of closing the screen. */
+    private val stopSelectingOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = adapter.stopSelecting()
+    }
 
     /** Work to run after the user allows a change in the system dialog. */
     private var afterGrant: (() -> Unit)? = null
@@ -67,10 +76,64 @@ class VideoListActivity : AppCompatActivity() {
             resume,
             onClick = { index -> if (index >= 0) PlayerActivity.start(this, adapter.items, index) },
             onMore = { index -> adapter.items.getOrNull(index)?.let { showVideoMenu(it) } },
+            onSelectionChanged = { count -> updateHeader(count) },
         )
-        b.list.layoutManager = LinearLayoutManager(this)
         b.list.adapter = adapter
+        applyViewMode()
+        onBackPressedDispatcher.addCallback(this, stopSelectingOnBack)
+
+        b.btnSort.setOnClickListener { showSortSheet() }
+        b.btnView.setOnClickListener {
+            AppSettings.setGridView(this, !AppSettings.gridView(this))
+            applyViewMode()
+        }
+        b.btnCloseSelect.setOnClickListener { adapter.stopSelecting() }
+        b.btnSelectAll.setOnClickListener { adapter.selectAll() }
+        b.btnDeleteSelected.setOnClickListener {
+            val chosen = adapter.selectedItems
+            if (chosen.isEmpty()) toast("Tap videos to select them") else confirmDelete(chosen)
+        }
         load()
+    }
+
+    // ---------------------------------------------------------------- list / grid, sort, selection
+
+    private fun applyViewMode() {
+        val grid = AppSettings.gridView(this)
+        val columns = if (resources.configuration.screenWidthDp >= 600) 3 else 2
+        b.list.layoutManager = if (grid) GridLayoutManager(this, columns) else LinearLayoutManager(this)
+        val pad = if (grid) (10 * resources.displayMetrics.density).toInt() else 0
+        b.list.setPadding(pad, b.list.paddingTop, pad, b.list.paddingBottom)
+        adapter.grid = grid
+        // The button shows what a tap switches to.
+        b.btnView.setImageResource(if (grid) R.drawable.ic_view_list else R.drawable.ic_view_grid)
+        b.btnView.contentDescription = getString(if (grid) R.string.list_view else R.string.grid_view)
+    }
+
+    private fun showSortSheet() {
+        val current = AppSettings.sortMode(this)
+        OptionSheet.show(
+            this, getString(R.string.sort_by),
+            AppSettings.SORT_NAMES.mapIndexed { i, n -> OptionSheet.Option(n, selected = i == current) },
+        ) { which ->
+            AppSettings.setSortMode(this, which)
+            showVideos()
+            b.list.scrollToPosition(0)
+        }
+    }
+
+    private fun showVideos() {
+        adapter.items = AppSettings.sorted(allVideos, AppSettings.sortMode(this))
+        val count = if (allVideos.size == 1) "1 video" else "${allVideos.size} videos"
+        b.folderCount.text = "$count · ${AppSettings.SORT_NAMES[AppSettings.sortMode(this)]}"
+    }
+
+    private fun updateHeader(selectedCount: Int) {
+        val selecting = adapter.selecting
+        b.headerNormal.visibility = if (selecting) View.GONE else View.VISIBLE
+        b.headerSelect.visibility = if (selecting) View.VISIBLE else View.GONE
+        b.selectCount.text = "$selectedCount selected"
+        stopSelectingOnBack.isEnabled = selecting
     }
 
     override fun onResume() {
@@ -85,8 +148,8 @@ class VideoListActivity : AppCompatActivity() {
             val videos = withContext(Dispatchers.IO) {
                 MediaRepository.loadVideos(this@VideoListActivity, bucketId)
             }
-            adapter.items = videos
-            b.folderCount.text = if (videos.size == 1) "1 video" else "${videos.size} videos"
+            allVideos = videos
+            showVideos()
             loaded = true
             if (videos.isEmpty()) finish() // the last video was deleted
         }
@@ -105,7 +168,7 @@ class VideoListActivity : AppCompatActivity() {
         ) { which ->
             when (which) {
                 0 -> showRenameDialog(video)
-                1 -> confirmDelete(video)
+                1 -> confirmDelete(listOf(video))
             }
         }
     }
@@ -146,17 +209,18 @@ class VideoListActivity : AppCompatActivity() {
         input.requestFocus()
     }
 
-    private fun confirmDelete(video: VideoItem) {
+    private fun confirmDelete(videos: List<VideoItem>) {
         // On Android 11+ the system shows its own confirm dialog, so we skip ours.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            delete(video)
+            delete(videos)
             return
         }
+        val what = if (videos.size == 1) "\"${videos[0].name}\"" else "${videos.size} videos"
         MaterialAlertDialogBuilder(this)
-            .setTitle("Delete video?")
-            .setMessage("\"${video.name}\" will be removed from the phone. This cannot be undone.")
+            .setTitle(if (videos.size == 1) "Delete video?" else "Delete ${videos.size} videos?")
+            .setMessage("$what will be removed from the phone. This cannot be undone.")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Delete") { _, _ -> delete(video) }
+            .setPositiveButton("Delete") { _, _ -> delete(videos) }
             .show()
     }
 
@@ -175,24 +239,30 @@ class VideoListActivity : AppCompatActivity() {
         }
     }
 
-    private fun delete(video: VideoItem) {
-        val done = {
-            resume.clear(video.uri.toString())
-            ThumbnailLoader.forget(video.id)
-            toast("Deleted")
-            load()
+    private fun delete(videos: List<VideoItem>) {
+        val forget = {
+            videos.forEach {
+                resume.clear(it.uri.toString())
+                ThumbnailLoader.forget(it.id)
+            }
         }
+        val doneText = if (videos.size == 1) "Deleted" else "Deleted ${videos.size} videos"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // The system deletes the file itself after the user says yes.
-            afterGrant = done
-            val sender = MediaStore.createDeleteRequest(contentResolver, listOf(video.uri)).intentSender
+            // One system dialog for all files; the system deletes them after the user says yes.
+            afterGrant = {
+                forget()
+                adapter.stopSelecting()
+                toast(doneText)
+                load()
+            }
+            val sender = MediaStore.createDeleteRequest(contentResolver, videos.map { it.uri }).intentSender
             askWrite.launch(IntentSenderRequest.Builder(sender).build())
         } else {
             withLegacyAccess {
-                runFileJob("Deleted", "Could not delete") {
-                    MediaRepository.delete(this, video)
-                    resume.clear(video.uri.toString())
-                    ThumbnailLoader.forget(video.id)
+                adapter.stopSelecting()
+                runFileJob(doneText, "Could not delete") {
+                    videos.forEach { MediaRepository.delete(this, it) }
+                    forget()
                 }
             }
         }

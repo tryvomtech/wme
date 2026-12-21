@@ -22,6 +22,7 @@ data class VideoItem(
     val path: String?,
     val bucketId: String,
     val bucketName: String,
+    val dateAdded: Long = 0L, // seconds since 1970
 )
 
 data class FolderItem(val bucketId: String, val name: String, val count: Int)
@@ -46,6 +47,7 @@ object MediaRepository {
             MediaStore.Video.Media.DATA,
             MediaStore.Video.Media.BUCKET_ID,
             MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+            MediaStore.Video.Media.DATE_ADDED,
         )
         val selection = bucketId?.let { "${MediaStore.Video.Media.BUCKET_ID}=?" }
         val args = bucketId?.let { arrayOf(it) }
@@ -59,6 +61,7 @@ object MediaRepository {
             val dataCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
             val bIdCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_ID)
             val bNameCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
+            val dateCol = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
                 result += VideoItem(
@@ -70,6 +73,7 @@ object MediaRepository {
                     path = c.getString(dataCol),
                     bucketId = c.getString(bIdCol) ?: "0",
                     bucketName = c.getString(bNameCol) ?: "Internal storage",
+                    dateAdded = c.getLong(dateCol),
                 )
             }
         }
@@ -114,7 +118,7 @@ object MediaRepository {
         }
         match ?: return null
 
-        val folder = all.filter { it.bucketId == match.bucketId }
+        val folder = AppSettings.sorted(all.filter { it.bucketId == match.bucketId }, AppSettings.sortMode(context))
         val index = folder.indexOfFirst { it.id == match.id }
         return if (index >= 0) folder to index else null
     }

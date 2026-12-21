@@ -68,7 +68,10 @@ class MainActivity : AppCompatActivity() {
         b.logo.text = logo
 
         continueAdapter = ContinueAdapter(lifecycleScope) { c ->
-            val playlist = allVideos.filter { it.bucketId == c.video.bucketId }
+            // Same order as the folder screen, so auto-play goes on as the user expects.
+            val playlist = AppSettings.sorted(
+                allVideos.filter { it.bucketId == c.video.bucketId }, AppSettings.sortMode(this),
+            )
             PlayerActivity.start(this, playlist, playlist.indexOf(c.video).coerceAtLeast(0))
         }
         b.continueList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -142,6 +145,7 @@ class MainActivity : AppCompatActivity() {
             this, getString(R.string.settings),
             listOf(
                 OptionSheet.Option("Resume videos", AppSettings.RESUME_NAMES[mode], R.drawable.ic_history),
+                OptionSheet.Option("Theme", AppSettings.THEME_NAMES[AppSettings.themeIndex(this)], R.drawable.ic_theme),
                 OptionSheet.Option("Clear watch history", "Forget all resume positions", R.drawable.ic_delete),
                 OptionSheet.Option(
                     "Check for updates", "You have version ${UpdateChecker.currentVersion(this)}", R.drawable.ic_refresh,
@@ -150,7 +154,8 @@ class MainActivity : AppCompatActivity() {
         ) { which ->
             when (which) {
                 0 -> showResumeModes()
-                1 -> {
+                1 -> showThemes()
+                2 -> {
                     resume.clearAll()
                     Toast.makeText(this, "Watch history cleared", Toast.LENGTH_SHORT).show()
                     refresh()
@@ -158,6 +163,16 @@ class MainActivity : AppCompatActivity() {
                 else -> lifecycleScope.launch { UpdateChecker.manualCheck(this@MainActivity) }
             }
         }
+    }
+
+    private fun showThemes() {
+        val current = AppSettings.themeIndex(this)
+        OptionSheet.show(
+            this, "Theme",
+            AppSettings.THEME_NAMES.mapIndexed { i, name ->
+                OptionSheet.Option(name, AppSettings.THEME_SUBS[i], selected = i == current)
+            },
+        ) { AppSettings.setTheme(this, it) }
     }
 
     private fun showResumeModes() {

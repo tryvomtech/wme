@@ -5,7 +5,9 @@
     android:background="@color/wme_bg"
     android:orientation="vertical">
 
+    <!-- Normal top bar: back, folder name, sort, list / grid. -->
     <LinearLayout
+        android:id="@+id/headerNormal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -41,9 +43,68 @@
                 android:id="@+id/folderCount"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnSort"
+            style="@style/HeaderIconButton"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/sort_by"
+            android:src="@drawable/ic_sort" />
+
+        <ImageButton
+            android:id="@+id/btnView"
+            style="@style/HeaderIconButton"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/grid_view"
+            android:src="@drawable/ic_view_grid" />
+    </LinearLayout>
+
+    <!-- Top bar while selecting: close, count, select all, delete. -->
+    <LinearLayout
+        android:id="@+id/headerSelect"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/btnCloseSelect"
+            style="@style/HeaderIconButton"
+            android:contentDescription="@string/stop_selecting"
+            android:src="@drawable/ic_close" />
+
+        <TextView
+            android:id="@+id/selectCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp" />
+
+        <ImageButton
+            android:id="@+id/btnSelectAll"
+            style="@style/HeaderIconButton"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/select_all"
+            android:src="@drawable/ic_select_all" />
+
+        <ImageButton
+            android:id="@+id/btnDeleteSelected"
+            style="@style/HeaderIconButton"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/delete_selected"
+            android:src="@drawable/ic_delete" />
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
@@ -51,5 +112,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
+        android:paddingHorizontal="0dp"
         android:paddingBottom="16dp" />
 </LinearLayout>

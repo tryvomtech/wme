@@ -5,10 +5,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.wme.player.databinding.ItemContinueBinding
 import com.wme.player.databinding.ItemFolderBinding
 import com.wme.player.databinding.ItemVideoBinding
+import com.wme.player.databinding.ItemVideoGridBinding
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,51 +89,149 @@ class ContinueAdapter(
     }
 }
 
+/**
+ * Videos in one folder, as a list or as a grid. Long press starts selecting;
+ * while selecting, a tap adds or removes a video.
+ */
 class VideoAdapter(
     private val scope: CoroutineScope,
     private val resume: ResumeStore,
     private val onClick: (Int) -> Unit,
     private val onMore: (Int) -> Unit,
+    private val onSelectionChanged: (Int) -> Unit,
 ) : RecyclerView.Adapter<VideoAdapter.VH>() {
 
-    class VH(val b: ItemVideoBinding) : RecyclerView.ViewHolder(b.root)
+    /** The views both layouts have. */
+    class VH(
+        root: View,
+        val thumb: ImageView,
+        val check: ImageView,
+        val duration: TextView,
+        val progress: LinearProgressIndicator,
+        val title: TextView,
+        val info: TextView,
+        val watched: TextView?,
+        val more: View,
+    ) : RecyclerView.ViewHolder(root)
 
-    var items: List<VideoItem> = emptyList()
+    var grid = false
         @SuppressLint("NotifyDataSetChanged")
         set(value) {
             field = value; notifyDataSetChanged()
         }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        VH(ItemVideoBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    var items: List<VideoItem> = emptyList()
+        @SuppressLint("NotifyDataSetChanged")
+        set(value) {
+            field = value
+            selected.retainAll(value.map { it.id }.toSet()) // forget deleted videos
+            notifyDataSetChanged()
+        }
+
+    /** Ids of the selected videos. */
+    val selected = linkedSetOf<Long>()
+    var selecting = false
+        private set
+
+    val selectedItems get() = items.filter { it.id in selected }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun startSelecting(position: Int) {
+        selecting = true
+        items.getOrNull(position)?.let { selected += it.id }
+        notifyDataSetChanged()
+        onSelectionChanged(selected.size)
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun stopSelecting() {
+        selecting = false
+        selected.clear()
+        notifyDataSetChanged()
+        onSelectionChanged(0)
+    }
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun selectAll() {
+        if (selected.size == items.size) selected.clear() else items.mapTo(selected) { it.id }
+        notifyDataSetChanged()
+        onSelectionChanged(selected.size)
+    }
+
+    private fun toggle(position: Int) {
+        val v = items.getOrNull(position) ?: return
+        if (!selected.remove(v.id)) selected += v.id
+        notifyItemChanged(position)
+        onSelectionChanged(selected.size)
+    }
+
+    override fun getItemViewType(position: Int) = if (grid) 1 else 0
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == 1) {
+            val g = ItemVideoGridBinding.inflate(inflater, parent, false)
+            VH(g.root, g.thumb, g.check, g.duration, g.progress, g.title, g.info, null, g.btnMore)
+        } else {
+            val l = ItemVideoBinding.inflate(inflater, parent, false)
+            VH(l.root, l.thumb, l.check, l.duration, l.progress, l.title, l.info, l.watched, l.btnMore)
+        }
+    }
 
     override fun getItemCount() = items.size
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val v = items[position]
-        val b = holder.b
-        b.title.text = v.name
-        if (v.size > 0) {
-            b.info.text = formatSize(v.size)
-            b.info.setTextColor(b.root.context.getColor(R.color.text_secondary))
-        } else {
-            // A broken copy (for example a share that did not finish). It cannot play.
-            b.info.text = "Empty file (0 bytes) · cannot play"
-            b.info.setTextColor(b.root.context.getColor(R.color.wme_error))
-        }
-        b.duration.text = formatTime(v.duration)
-        b.duration.visibility = if (v.duration > 0) View.VISIBLE else View.GONE
+        holder.title.text = v.name
+        holder.duration.text = formatTime(v.duration)
+        holder.duration.visibility = if (v.duration > 0) View.VISIBLE else View.GONE
 
         val progress = resume.progress(v.uri.toString())
-        val started = progress != null
-        b.progress.visibility = if (started) View.VISIBLE else View.GONE
-        b.progress.progress = ((progress ?: 0f) * 1000).toInt()
-        b.watched.visibility = if (started) View.VISIBLE else View.GONE
-        b.watched.text = "${((progress ?: 0f) * 100).toInt()}% watched"
+        val percent = ((progress ?: 0f) * 100).toInt()
+        holder.progress.visibility = if (progress != null) View.VISIBLE else View.GONE
+        holder.progress.progress = ((progress ?: 0f) * 1000).toInt()
 
-        bindThumb(scope, b.thumb, v)
-        b.root.setOnClickListener { onClick(holder.bindingAdapterPosition) }
-        b.root.setOnLongClickListener { onMore(holder.bindingAdapterPosition); true }
-        b.btnMore.setOnClickListener { onMore(holder.bindingAdapterPosition) }
+        val ctx = holder.itemView.context
+        if (v.size > 0) {
+            // Grid has no separate "watched" line, so it goes after the size.
+            holder.info.text = if (holder.watched == null && progress != null) {
+                "${formatSize(v.size)} · $percent% watched"
+            } else formatSize(v.size)
+            holder.info.setTextColor(ctx.getColor(R.color.text_secondary))
+        } else {
+            // A broken copy (for example a share that did not finish). It cannot play.
+            holder.info.text = "Empty file (0 bytes) · cannot play"
+            holder.info.setTextColor(ctx.getColor(R.color.wme_error))
+        }
+        holder.watched?.let {
+            it.visibility = if (progress != null) View.VISIBLE else View.GONE
+            it.text = "$percent% watched"
+        }
+
+        val isSelected = v.id in selected
+        holder.check.visibility = if (selecting) View.VISIBLE else View.GONE
+        holder.check.setBackgroundResource(if (isSelected) R.drawable.bg_select_on else R.drawable.bg_select_off)
+        holder.check.setImageResource(if (isSelected) R.drawable.ic_check else 0)
+        if (isSelected) holder.itemView.setBackgroundResource(R.drawable.bg_item_selected)
+        else holder.itemView.setBackgroundResource(selectableBackground(ctx))
+        holder.more.visibility = if (selecting) View.INVISIBLE else View.VISIBLE
+
+        bindThumb(scope, holder.thumb, v)
+        holder.itemView.setOnClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (selecting) toggle(pos) else onClick(pos)
+        }
+        holder.itemView.setOnLongClickListener {
+            val pos = holder.bindingAdapterPosition
+            if (selecting) toggle(pos) else startSelecting(pos)
+            true
+        }
+        holder.more.setOnClickListener { onMore(holder.bindingAdapterPosition) }
+    }
+
+    private fun selectableBackground(ctx: android.content.Context): Int {
+        val out = android.util.TypedValue()
+        ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, out, true)
+        return out.resourceId
     }
 }

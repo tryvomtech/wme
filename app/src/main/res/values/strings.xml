@@ -24,4 +24,10 @@
     <string name="cast">Cast to TV</string>
     <string name="stop_casting">Stop casting</string>
     <string name="cast_controls">Controls</string>
+    <string name="sort_by">Sort by</string>
+    <string name="grid_view">Grid view</string>
+    <string name="list_view">List view</string>
+    <string name="stop_selecting">Stop selecting</string>
+    <string name="select_all">Select all</string>
+    <string name="delete_selected">Delete selected</string>
 </resources>
