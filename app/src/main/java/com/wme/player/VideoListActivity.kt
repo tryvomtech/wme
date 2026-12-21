@@ -87,6 +87,7 @@ class VideoListActivity : AppCompatActivity() {
             AppSettings.setGridView(this, !AppSettings.gridView(this))
             applyViewMode()
         }
+        b.btnSelect.setOnClickListener { adapter.startSelecting(-1) } // start with nothing selected
         b.btnCloseSelect.setOnClickListener { adapter.stopSelecting() }
         b.btnSelectAll.setOnClickListener { adapter.selectAll() }
         b.btnDeleteSelected.setOnClickListener {

@@ -49,6 +49,13 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/btnSelect"
+            style="@style/HeaderIconButton"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/select"
+            android:src="@drawable/ic_done" />
+
+        <ImageButton
             android:id="@+id/btnSort"
             style="@style/HeaderIconButton"
             android:layout_marginStart="8dp"
@@ -97,7 +104,7 @@
             style="@style/HeaderIconButton"
             android:layout_marginStart="8dp"
             android:contentDescription="@string/select_all"
-            android:src="@drawable/ic_select_all" />
+            android:src="@drawable/ic_done_all" />
 
         <ImageButton
             android:id="@+id/btnDeleteSelected"
