@@ -36,7 +36,6 @@ object UpdateChecker {
 
     private const val LATEST_API = "https://api.github.com/repos/tryvomtech/wme/releases/latest"
     private const val FALLBACK_APK = "https://github.com/tryvomtech/wme/releases/latest/download/wme.apk"
-    private const val CHECK_EVERY_MS = 24L * 60 * 60 * 1000 // automatic check at most once a day
 
     class Release(val version: String, val notes: String, val apkUrl: String, val apkSize: Long)
 
@@ -44,7 +43,8 @@ object UpdateChecker {
     private var pendingApk: File? = null
     private var downloadJob: Job? = null
 
-    private fun prefs(c: Context) = c.getSharedPreferences("update", Context.MODE_PRIVATE)
+    /** The automatic check runs once each time the app starts (not on every screen rotation). */
+    private var autoChecked = false
 
     @Suppress("DEPRECATION")
     private fun packageInfo(c: Context) = if (Build.VERSION.SDK_INT >= 33) {
@@ -69,13 +69,14 @@ object UpdateChecker {
 
     // ------------------------------------------------------------------ check
 
-    /** Automatic check from the home screen. Quiet: no message when there is no update or no internet. */
+    /**
+     * Automatic check when the app opens. Quiet: no message when there is no update
+     * or no internet. "Later" means: ask again the next time the app opens.
+     */
     suspend fun autoCheck(activity: AppCompatActivity) {
-        val p = prefs(activity)
-        val now = System.currentTimeMillis()
-        if (now - p.getLong("last_check", 0L) < CHECK_EVERY_MS) return
-        val latest = fetchLatest() ?: return
-        p.edit().putLong("last_check", now).apply()
+        if (autoChecked) return
+        autoChecked = true
+        val latest = fetchLatest() ?: run { autoChecked = false; return } // no internet: try next time
         if (isNewer(latest.version, currentVersion(activity)) && !activity.isFinishing) {
             showDialog(activity, latest)
         }
@@ -298,9 +299,21 @@ object UpdateChecker {
         }
     }
 
-    /** Call from onResume: continues the install after the user allowed it in Settings. */
+    /**
+     * Deletes downloaded update files. The APK is only kept while it is being
+     * downloaded or waiting for the install permission; it is never stored after that.
+     */
+    fun deleteDownloads(c: Context) {
+        if (downloadJob?.isActive == true || pendingApk != null) return
+        File(c.cacheDir, "updates").listFiles()?.forEach { it.delete() }
+    }
+
+    /**
+     * Call from onResume. Continues the install after the user allowed it in Settings;
+     * otherwise (back from the installer, or a fresh start) deletes the APK.
+     */
     fun resumePendingInstall(activity: AppCompatActivity) {
-        val apk = pendingApk ?: return
+        val apk = pendingApk ?: return deleteDownloads(activity)
         if (!apk.exists()) {
             pendingApk = null
             return
