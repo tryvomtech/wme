@@ -5,7 +5,7 @@
 <h1 align="center">wme — watch movies easier</h1>
 
 <p align="center">
-  A free video player for Android. <b>No ads. No account. No internet needed.</b>
+  A free video player for Android. <b>No ads. No account. Works offline.</b>
 </p>
 
 <p align="center">
@@ -40,6 +40,15 @@ I made it for my friends first. Now it is free for everyone.
 
 ---
 
+## What's new in 1.0.6
+
+- **Cast to TV** — send videos to Chromecast, Google TV or Android TV. The whole folder plays, with subtitles.
+- **Volume up to 200%** — keep swiping up past 100%. The bar turns orange.
+- **Hold for 2× speed** — press and hold the video; lift your finger to go back.
+- **Update check** — wme tells you when a new version is out (Settings → Check for updates).
+
+wme now has the internet permission. It is used **only** to check for updates and to send videos to your TV. Still no ads and no tracking.
+
 ## What's new in 1.0.5
 
 - **Rename and delete videos** — tap ⋮ or long press a video in the list.
@@ -55,7 +64,7 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
 
 | | |
 |---|---|
-| **No ads, ever** | No pop-ups, no banners. The app does not even ask for internet access. |
+| **No ads, ever** | No pop-ups, no banners, no tracking. Videos play offline. |
 | **Swipe gestures** | Left side for brightness, right side for volume, sideways to seek. Double tap to skip 10 seconds — keep tapping to skip more. |
 | **Resume where you stopped** | A "Continue watching" row on the home screen. Choose: ask me, resume automatically, or start from the beginning. |
 | **Subtitles your way** | Built-in tracks (MKV), or your own `.srt`, `.vtt` and `.ass` files. A subtitle with the same name as the video (`movie.srt`, `movie.en.srt`) turns on by itself. Change size, colour, background and position. |
@@ -64,6 +73,10 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
 | **Pinch to zoom** | Zoom up to 4× with two fingers. Or switch between Fit, Crop and Stretch. |
 | **Mini window** | Picture in picture, with a play/pause button. |
 | **Lock and speed** | Lock the screen for small hands. Play from 0.5× to 2×. |
+| **Hold for 2×** | Press and hold the video to play at 2×. Lift your finger to go back. |
+| **Volume up to 200%** | Swipe up past 100% for a louder boost. The phone volume buttons work too. |
+| **Cast to TV** | Send videos to Chromecast, Google TV or Android TV. The whole folder plays, with subtitles. |
+| **Update check** | wme tells you when a new version is out. |
 | **Auto-play the folder** | Tap one video and the rest of the folder plays one after another, until the folder ends. |
 | **Rename and delete** | Tap ⋮ (or long press) on a video in the list to rename or delete the file. |
 | **Open with wme** | Open videos from your file manager, WhatsApp or any other app. The other videos in that folder play next. |
@@ -88,7 +101,7 @@ Version numbers now follow `1.0.x`. Updating from 1.3 works as normal.
 
 wme is not on the Play Store, so you install the file yourself. It takes one minute.
 
-1. On your phone, download **[wme.apk](https://github.com/tryvomtech/wme/releases/latest/download/wme.apk)** (8.5 MB).
+1. On your phone, download **[wme.apk](https://github.com/tryvomtech/wme/releases/latest/download/wme.apk)** (9.4 MB).
 2. Open the file from your notifications, or from **Files → Downloads**.
 3. Android asks once to **"Allow from this source"**. Turn it on, then go back.
 4. Tap **Install**.
@@ -107,7 +120,7 @@ Your resume history and settings stay.
 | Video | MP4, MKV, WEBM, 3GP and more |
 | Sound | AAC, MP3, Opus, AC3, E-AC3, DTS, TrueHD |
 | Subtitles | Built-in, `.srt`, `.vtt`, `.ass` |
-| Permissions | Videos only. No internet, no contacts, no location. |
+| Permissions | Videos, and internet only for update checks and casting. No contacts, no location. |
 
 ---
 
@@ -149,7 +162,9 @@ Without this file, `assembleRelease` builds an unsigned APK.
 | `TrackDialog.kt` | Audio and subtitle track panels |
 | `SubtitleHelper.kt` | External subtitles and subtitle style |
 | `ResumeStore.kt` | Saved positions and watch history |
-| `MediaRepository.kt` | Reads videos from MediaStore |
+| `MediaRepository.kt` | Reads videos from MediaStore, rename and delete |
+| `CastSetup.kt`, `CastServer.kt` | Casting: Cast options, TV queue, local file server |
+| `UpdateChecker.kt` | Checks GitHub for a newer release |
 
 ### Releasing a new version
 
