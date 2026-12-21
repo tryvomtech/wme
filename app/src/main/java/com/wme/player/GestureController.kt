@@ -21,6 +21,9 @@ import kotlin.math.abs
  *  - horizontal swipe          -> seek
  *  - double tap left/right     -> -10 s / +10 s (keep tapping to add more), centre -> play/pause
  *  - two-finger pinch / move   -> zoom and pan the video
+ *  - press and hold            -> play at 2x until the finger is lifted
+ *
+ * Volume goes from 0 to 2: 0..1 is the phone volume, 1..2 is the extra boost (up to 200%).
  */
 class GestureController(
     private val activity: Activity,
@@ -39,9 +42,13 @@ class GestureController(
         fun hideGestureUi()
         fun onZoom(scaleFactor: Float, dx: Float, dy: Float)
         fun onZoomEnd()
+        fun getBoost(): Float
+        fun setBoost(boost: Float)
+        fun onHoldFastStart(): Boolean
+        fun onHoldFastEnd()
     }
 
-    private enum class Mode { NONE, BRIGHTNESS, VOLUME, SEEK, ZOOM }
+    private enum class Mode { NONE, BRIGHTNESS, VOLUME, SEEK, ZOOM, FAST }
 
     private val audio = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -112,8 +119,13 @@ class GestureController(
             return true
         }
 
+        override fun onLongPress(e: MotionEvent) {
+            if (ui.isLocked() || mode != Mode.NONE || e.pointerCount > 1) return
+            if (ui.onHoldFastStart()) mode = Mode.FAST
+        }
+
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-            if (e1 == null || ui.isLocked() || mode == Mode.ZOOM || e2.pointerCount > 1) return false
+            if (e1 == null || ui.isLocked() || mode == Mode.ZOOM || mode == Mode.FAST || e2.pointerCount > 1) return false
             val totalX = e2.x - e1.x
             val totalY = e2.y - e1.y
             if (mode == Mode.NONE) {
@@ -137,13 +149,15 @@ class GestureController(
                     ui.showBrightness(v)
                 }
                 Mode.VOLUME -> {
-                    val v = (startVolume - totalY / (view.height * 0.7f) * maxVolume)
-                        .coerceIn(0f, maxVolume.toFloat())
+                    // A full swipe (70% of the height) moves 0% -> 100%; keep going for the boost.
+                    val v = (startVolume - totalY / (view.height * 0.7f)).coerceIn(0f, MAX_LEVEL)
+                    val phone = if (v >= 1f) maxVolume else Math.round(v * maxVolume)
                     try {
-                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v), 0)
+                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, phone, 0)
                     } catch (_: SecurityException) {
                     }
-                    ui.showVolume(v / maxVolume)
+                    ui.setBoost((v - 1f).coerceAtLeast(0f))
+                    ui.showVolume(v)
                 }
                 Mode.SEEK -> {
                     val p = player() ?: return true
@@ -153,7 +167,7 @@ class GestureController(
                     if (dur > 0) seekTarget = seekTarget.coerceAtMost(dur)
                     ui.showSeek(seekTarget, seekTarget - seekStart, dur.coerceAtLeast(0))
                 }
-                Mode.NONE, Mode.ZOOM -> Unit
+                Mode.NONE, Mode.ZOOM, Mode.FAST -> Unit
             }
             return true
         }
@@ -191,12 +205,15 @@ class GestureController(
                     0.5f
                 }
             }
-            Mode.VOLUME -> startVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+            Mode.VOLUME -> {
+                val phone = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                startVolume = if (phone >= maxVolume) 1f + ui.getBoost() else phone.toFloat() / maxVolume
+            }
             Mode.SEEK -> {
                 seekStart = player()?.currentPosition ?: 0L
                 seekTarget = seekStart
             }
-            Mode.NONE, Mode.ZOOM -> Unit
+            Mode.NONE, Mode.ZOOM, Mode.FAST -> Unit
         }
     }
 
@@ -206,13 +223,15 @@ class GestureController(
             scaleDetector.onTouchEvent(ev)
             if (ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !ui.isLocked()) {
                 // Second finger down: stop brightness/volume/seek, start zoom.
-                if (mode != Mode.NONE && mode != Mode.ZOOM) ui.hideGestureUi()
+                if (mode == Mode.FAST) ui.onHoldFastEnd()
+                else if (mode != Mode.NONE && mode != Mode.ZOOM) ui.hideGestureUi()
                 mode = Mode.ZOOM
             }
             detector.onTouchEvent(ev)
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
                 if (mode == Mode.SEEK) player()?.seekTo(seekTarget)
-                if (mode != Mode.NONE) ui.hideGestureUi()
+                if (mode == Mode.FAST) ui.onHoldFastEnd()
+                else if (mode != Mode.NONE) ui.hideGestureUi()
                 mode = Mode.NONE
             }
             true
@@ -224,5 +243,6 @@ class GestureController(
         private const val CHAIN_MS = 700L
         private const val SEEK_FULL_WIDTH_MS = 90_000f // a full-width swipe = 90 seconds
         private const val EDGE = 0.06f
+        const val MAX_LEVEL = 2f // 200% volume
     }
 }

@@ -131,6 +131,26 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- Shown while the screen is held for 2x speed. -->
+    <TextView
+        android:id="@+id/fastBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="28dp"
+        android:background="@drawable/bg_info"
+        android:drawablePadding="6dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="8dp"
+        android:text="@string/hold_fast"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:visibility="gone"
+        app:drawableEndCompat="@drawable/ic_fast_forward"
+        app:drawableTint="@android:color/white" />
+
     <LinearLayout
         android:id="@+id/gestureInfo"
         android:layout_width="wrap_content"

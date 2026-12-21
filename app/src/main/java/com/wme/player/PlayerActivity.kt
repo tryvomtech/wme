@@ -11,12 +11,15 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.drawable.Icon
+import android.media.AudioManager
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Rational
+import android.view.KeyEvent
 import android.view.View
 import android.widget.SeekBar
 import android.widget.Toast
@@ -65,6 +68,9 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
         private const val SKIP_MS = 10_000L
         private const val MIN_ZOOM = 0.5f
         private const val MAX_ZOOM = 4f
+        private const val HOLD_SPEED = 2f
+        private const val MAX_BOOST_MB = 1000f // +10 dB at 200%, which sounds about twice as loud
+        private const val BOOST_STEP = 0.1f // one volume-button press above 100% = +10%
 
         private val SPEEDS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -130,6 +136,12 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
     private var panY = 0f
     private var resumeCardWaiting = false // "Ask me" card is waiting for a choice
     private var folderJob: Job? = null
+
+    // Volume boost above 100% (0..1 = +0%..+100%). Resets when the player closes.
+    private var boost = 0f
+    private var enhancer: LoudnessEnhancer? = null
+    private var holdFast = false
+    private var speedBeforeHold = 1f
 
     private val hideControls = Runnable { setControlsVisible(false) }
     private val hideGesture = Runnable {
@@ -327,6 +339,9 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
             .build()
 
     private fun releasePlayer() {
+        if (holdFast) onHoldFastEnd()
+        enhancer?.release()
+        enhancer = null
         player?.let {
             it.removeListener(listener)
             it.release()
@@ -336,6 +351,12 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
     }
 
     private val listener = object : Player.Listener {
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            enhancer?.release()
+            enhancer = null
+            applyBoost() // the boost effect is tied to the audio session
+        }
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             b.btnPlayPause.setImageResource(if (playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
         }
@@ -506,6 +527,7 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
             }
         }
         b.chipSpeed.setOnClickListener { showSpeedSheet() }
+        b.volumeLevel.max = GestureController.MAX_LEVEL
         b.chipAudio.setOnClickListener { player?.let { TrackDialog.showAudio(this, it) } }
         b.chipSubs.setOnClickListener {
             player?.let {
@@ -752,7 +774,70 @@ class PlayerActivity : AppCompatActivity(), GestureController.Ui {
         handler.removeCallbacks(hideGesture)
         b.volumeLevel.level = level
         b.volumeText.text = "${(level * 100).roundToInt()}%"
+        b.volumeText.setTextColor(getColor(if (level > 1f) R.color.wme_boost else android.R.color.white))
         b.volumeBox.visibility = View.VISIBLE
+    }
+
+    override fun getBoost() = boost
+
+    override fun setBoost(boost: Float) {
+        val v = boost.coerceIn(0f, GestureController.MAX_LEVEL - 1f)
+        if (v == this.boost) return
+        this.boost = v
+        applyBoost()
+    }
+
+    /** Applies [boost] with LoudnessEnhancer on the player's audio session. */
+    private fun applyBoost() {
+        val p = player ?: return
+        try {
+            if (boost <= 0f) {
+                enhancer?.enabled = false
+                return
+            }
+            val e = enhancer ?: LoudnessEnhancer(p.audioSessionId).also { enhancer = it }
+            e.setTargetGain((boost * MAX_BOOST_MB).roundToInt())
+            e.enabled = true
+        } catch (_: Exception) {
+            // Some phones do not support the effect; the volume then stays at 100%.
+            enhancer = null
+        }
+    }
+
+    // Phone volume buttons: above 100% they change the boost instead.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_VOLUME_UP && keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            return super.onKeyDown(keyCode, event)
+        }
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        val atMax = audio.getStreamVolume(AudioManager.STREAM_MUSIC) >= audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val up = keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if ((up && atMax) || (!up && boost > 0f)) {
+            setBoost(boost + if (up) BOOST_STEP else -BOOST_STEP)
+            if (boost < 0.01f) setBoost(0f)
+            showVolume(1f + boost)
+            hideGestureUi()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onHoldFastStart(): Boolean {
+        val p = player ?: return false
+        if (!p.isPlaying) return false
+        holdFast = true
+        speedBeforeHold = p.playbackParameters.speed
+        p.setPlaybackSpeed(HOLD_SPEED)
+        b.fastBadge.visibility = View.VISIBLE
+        b.touchLayer.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        return true
+    }
+
+    override fun onHoldFastEnd() {
+        if (!holdFast) return
+        holdFast = false
+        player?.setPlaybackSpeed(speedBeforeHold)
+        b.fastBadge.visibility = View.GONE
     }
 
     override fun showSeek(target: Long, delta: Long, duration: Long) {
